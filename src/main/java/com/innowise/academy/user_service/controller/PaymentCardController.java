@@ -23,42 +23,40 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PaymentCardController {
 
-    private final PaymentCardService paymentCardService;
+  private final PaymentCardService paymentCardService;
 
-    @GetMapping
-    public ResponseEntity<Page<PaymentCardResponseDto>> findAll(
-            @RequestParam(required = false) String name,
-            @RequestParam(required = false) String surname,
-            Pageable pageable) {
-        Page<PaymentCardResponseDto> cards = paymentCardService.findAll(name, surname, pageable);
-        return ResponseEntity.ok(cards);
-    }
+  @GetMapping
+  public ResponseEntity<Page<PaymentCardResponseDto>> findAll(
+      @RequestParam(required = false) String name,
+      @RequestParam(required = false) String surname,
+      Pageable pageable) {
+    Page<PaymentCardResponseDto> cards = paymentCardService.findAll(name, surname, pageable);
+    return ResponseEntity.ok(cards);
+  }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<PaymentCardResponseDto> findById(@PathVariable @Positive Long id) {
-        PaymentCardResponseDto responseDto = paymentCardService.findById(id);
-        return ResponseEntity.ok(responseDto);
-    }
+  @GetMapping("/{id}")
+  public ResponseEntity<PaymentCardResponseDto> findById(@PathVariable @Positive Long id) {
+    PaymentCardResponseDto responseDto = paymentCardService.findById(id);
+    return ResponseEntity.ok(responseDto);
+  }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<PaymentCardResponseDto> update(
-            @PathVariable Long id,
-            @Valid @RequestBody PaymentCardRequestDto dto) {
-        PaymentCardResponseDto updatedCard = paymentCardService.update(id, dto);
-        return ResponseEntity.ok(updatedCard);
-    }
+  @PutMapping("/{id}")
+  public ResponseEntity<PaymentCardResponseDto> update(
+      @PathVariable Long id, @Valid @RequestBody PaymentCardRequestDto dto) {
+    PaymentCardResponseDto updatedCard = paymentCardService.update(id, dto);
+    return ResponseEntity.ok(updatedCard);
+  }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        paymentCardService.delete(id);
-        return ResponseEntity.noContent().build();
-    }
+  @DeleteMapping("/{id}")
+  public ResponseEntity<Void> delete(@PathVariable Long id) {
+    paymentCardService.delete(id);
+    return ResponseEntity.noContent().build();
+  }
 
-    @PutMapping("/{id}/status")
-    public ResponseEntity<PaymentCardResponseDto> setActive(
-            @PathVariable Long id,
-            @RequestParam boolean active) {
-        PaymentCardResponseDto updatedPayment = paymentCardService.setActive(id, active);
-        return ResponseEntity.ok(updatedPayment);
-    }
+  @PutMapping("/{id}/status")
+  public ResponseEntity<PaymentCardResponseDto> setActive(
+      @PathVariable Long id, @RequestParam boolean active) {
+    PaymentCardResponseDto updatedPayment = paymentCardService.setActive(id, active);
+    return ResponseEntity.ok(updatedPayment);
+  }
 }

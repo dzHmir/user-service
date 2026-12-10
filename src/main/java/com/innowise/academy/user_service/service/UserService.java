@@ -8,15 +8,15 @@ import org.springframework.data.domain.Pageable;
 
 public interface UserService {
 
-    Page<UserResponseDto> findAll(String name, String surname, Pageable page);
+  Page<UserResponseDto> findAll(String name, String surname, Pageable page);
 
-    UserResponseDto create(UserRequestDto dto);
+  UserResponseDto create(UserRequestDto dto);
 
-    UserResponseDto update(Long id, UserRequestDto dto);
+  UserResponseDto update(Long id, UserRequestDto dto);
 
-    UserResponseDto setActive(Long id, boolean active);
+  UserResponseDto setActive(Long id, boolean active);
 
-    void delete(Long id);
+  void delete(Long id);
 
-    UserWithCardsResponseDto findByIdWithCards(Long id);
+  UserWithCardsResponseDto findByIdWithCards(Long id);
 }
