@@ -155,6 +155,31 @@ public class UserControllerIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.NOT_FOUND, getResponse.getStatusCode());
     }
 
+    @Test
+    void shouldFilterUsers_byNameAndSurname() {
+        UserRequestDto requestDto = new UserRequestDto(
+                "Filter", "Target", LocalDate.of(1993, 7, 7), "filter.target@example.com");
+        ResponseEntity<UserWithCardsResponseDto> createResponse = restTemplate.postForEntity(
+                "/api/users", requestDto, UserWithCardsResponseDto.class);
+        Long createdId = createResponse.getBody().id();
+
+        ResponseEntity<String> byName = restTemplate.exchange(
+                "/api/users?name=Filter",
+                HttpMethod.GET,
+                authEntity(createdId, ADMIN),
+                String.class);
+        ResponseEntity<String> bySurname = restTemplate.exchange(
+                "/api/users?surname=Target",
+                HttpMethod.GET,
+                authEntity(createdId, ADMIN),
+                String.class);
+
+        assertEquals(HttpStatus.OK, byName.getStatusCode());
+        assertEquals(HttpStatus.OK, bySurname.getStatusCode());
+        assertEquals(true, byName.getBody().contains("Filter"));
+        assertEquals(true, bySurname.getBody().contains("Target"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "not-an-email", "missing-at-sign.com", "ivan@"})
     void shouldReturnBadRequest_whenEmailInvalid(String invalidEmail) {

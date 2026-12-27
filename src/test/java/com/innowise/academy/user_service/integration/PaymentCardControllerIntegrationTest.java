@@ -40,6 +40,30 @@ public class PaymentCardControllerIntegrationTest extends AbstractIntegrationTes
     }
 
     @Test
+    void shouldFilterCards_byOwnerNameAndSurname() {
+        Long userId = createUser("Filter", "Target", "filter.cards@example.com");
+        PaymentCardRequestDto cardDto = new PaymentCardRequestDto(
+                "4000000000000010", "Filter Target", LocalDate.of(2030, 1, 1));
+        createOwnCard(userId, USER, cardDto);
+
+        ResponseEntity<String> byName = restTemplate.exchange(
+                "/api/cards?name=Filter",
+                HttpMethod.GET,
+                authEntity(userId, ADMIN),
+                String.class);
+        ResponseEntity<String> bySurname = restTemplate.exchange(
+                "/api/cards?surname=Target",
+                HttpMethod.GET,
+                authEntity(userId, ADMIN),
+                String.class);
+
+        assertEquals(HttpStatus.OK, byName.getStatusCode());
+        assertEquals(HttpStatus.OK, bySurname.getStatusCode());
+        assertEquals(true, byName.getBody().contains("4000000000000010"));
+        assertEquals(true, bySurname.getBody().contains("4000000000000010"));
+    }
+
+    @Test
     void shouldCreateCard_forExistingUser() {
         Long userId = createUser("Ivan", "Petrov", "ivan.cards@example.com");
 
@@ -50,6 +74,24 @@ public class PaymentCardControllerIntegrationTest extends AbstractIntegrationTes
 
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         assertEquals(userId, response.getBody().userId());
+    }
+
+    @Test
+    void shouldReturnOwnCards_forCurrentUser() {
+        Long userId = createUser("Own", "Cards", "own.cards@example.com");
+        PaymentCardRequestDto cardDto = new PaymentCardRequestDto(
+                "4000000000000011", "Own Cards", LocalDate.of(2030, 1, 1));
+        createOwnCard(userId, USER, cardDto);
+
+        ResponseEntity<PaymentCardResponseDto[]> response = restTemplate.exchange(
+                "/api/users/cards",
+                HttpMethod.GET,
+                authEntity(userId, USER),
+                PaymentCardResponseDto[].class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(1, response.getBody().length);
+        assertEquals(userId, response.getBody()[0].userId());
     }
 
     @Test

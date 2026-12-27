@@ -268,6 +268,30 @@ class PaymentCardServiceImplTest {
     }
 
     @Test
+    void update_shouldThrowCardAccessDeniedException_whenUserDoesNotOwnCard() {
+        Long cardId = 1L;
+        Long ownerId = 1L;
+        Long callerId = 2L;
+        UserEntity owner = new UserEntity();
+        owner.setId(ownerId);
+
+        PaymentCardEntity cardEntity = new PaymentCardEntity();
+        cardEntity.setId(cardId);
+        cardEntity.setUser(owner);
+
+        PaymentCardRequestDto requestDto = new PaymentCardRequestDto(
+                "4000000000009999", "Updated Holder", LocalDate.of(2031, 1, 1));
+
+        when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(CardAccessDeniedException.class,
+                () -> paymentCardService.update(cardId, requestDto));
+        verify(paymentCardMapper, never()).updateEntity(any(), any());
+    }
+
+    @Test
     void setActive_shouldDeactivateCard_withoutLimitCheck() {
         Long cardId = 1L;
         PaymentCardEntity cardEntity = new PaymentCardEntity();
@@ -345,6 +369,27 @@ class PaymentCardServiceImplTest {
     }
 
     @Test
+    void setActive_shouldThrowCardAccessDeniedException_whenUserDoesNotOwnCard() {
+        Long cardId = 1L;
+        Long ownerId = 1L;
+        Long callerId = 2L;
+        UserEntity owner = new UserEntity();
+        owner.setId(ownerId);
+
+        PaymentCardEntity cardEntity = new PaymentCardEntity();
+        cardEntity.setId(cardId);
+        cardEntity.setUser(owner);
+
+        when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(CardAccessDeniedException.class,
+                () -> paymentCardService.setActive(cardId, true));
+        verify(paymentCardRepository, never()).updateActiveStatus(any(Long.class), anyBoolean());
+    }
+
+    @Test
     void delete_shouldDeleteCardAndEvictUserCache() {
         Long cardId = 1L;
         Long userId = 1L;
@@ -371,6 +416,26 @@ class PaymentCardServiceImplTest {
         when(paymentCardRepository.findById(cardId)).thenReturn(Optional.empty());
 
         assertThrows(PaymentCardNotFoundException.class, () -> paymentCardService.delete(cardId));
+        verify(paymentCardRepository, never()).delete(any(PaymentCardEntity.class));
+    }
+
+    @Test
+    void delete_shouldThrowCardAccessDeniedException_whenUserDoesNotOwnCard() {
+        Long cardId = 1L;
+        Long ownerId = 1L;
+        Long callerId = 2L;
+        UserEntity owner = new UserEntity();
+        owner.setId(ownerId);
+
+        PaymentCardEntity cardEntity = new PaymentCardEntity();
+        cardEntity.setId(cardId);
+        cardEntity.setUser(owner);
+
+        when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(CardAccessDeniedException.class, () -> paymentCardService.delete(cardId));
         verify(paymentCardRepository, never()).delete(any(PaymentCardEntity.class));
     }
 }

@@ -175,6 +175,18 @@ public class UserServiceImplTest {
     }
 
     @Test
+    void setActive_shouldThrowUserAccessDeniedException_whenCallerIsNotOwner() {
+        Long userId = 1L;
+        Long callerId = 2L;
+
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(UserAccessDeniedException.class, () -> userService.setActive(userId, true));
+        verify(userRepository, never()).findById(any(Long.class));
+    }
+
+    @Test
     void delete_shouldDeleteUser_whenUserExists() {
         Long userId = 1L;
         UserEntity userEntity = new UserEntity();
@@ -195,6 +207,18 @@ public class UserServiceImplTest {
         when(securityUtils.isAdmin()).thenReturn(true);
 
         assertThrows(UserNotFoundException.class, () -> userService.delete(userId));
+        verify(userRepository, never()).delete(any(UserEntity.class));
+    }
+
+    @Test
+    void delete_shouldThrowUserAccessDeniedException_whenCallerIsNotOwner() {
+        Long userId = 1L;
+        Long callerId = 2L;
+
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(UserAccessDeniedException.class, () -> userService.delete(userId));
         verify(userRepository, never()).delete(any(UserEntity.class));
     }
 
