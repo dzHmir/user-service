@@ -11,21 +11,21 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring", uses = PaymentCardMapper.class)
 public interface UserMapper {
 
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "cards", ignore = true)
-    @Mapping(target = "active", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    UserEntity toEntity(UserRequestDto dto);
+  @Mapping(target = "id", ignore = true)
+  @Mapping(target = "cards", ignore = true)
+  @Mapping(target = "active", ignore = true)
+  @Mapping(target = "createdAt", ignore = true)
+  @Mapping(target = "updatedAt", ignore = true)
+  UserEntity toEntity(UserRequestDto dto);
 
-    UserResponseDto toDto(UserEntity entity);
+  UserResponseDto toDto(UserEntity entity);
 
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "cards", ignore = true)
-    @Mapping(target = "active", ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "updatedAt", ignore = true)
-    void updateEntity(UserRequestDto dto, @MappingTarget UserEntity entity);
+  @Mapping(target = "id", ignore = true)
+  @Mapping(target = "cards", ignore = true)
+  @Mapping(target = "active", ignore = true)
+  @Mapping(target = "createdAt", ignore = true)
+  @Mapping(target = "updatedAt", ignore = true)
+  void updateEntity(UserRequestDto dto, @MappingTarget UserEntity entity);
 
-    UserWithCardsResponseDto toWithCardsDto(UserEntity entity);
+  UserWithCardsResponseDto toWithCardsDto(UserEntity entity);
 }

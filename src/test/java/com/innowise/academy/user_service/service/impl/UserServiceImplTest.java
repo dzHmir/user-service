@@ -4,9 +4,11 @@ import com.innowise.academy.user_service.dto.request.UserRequestDto;
 import com.innowise.academy.user_service.dto.response.UserResponseDto;
 import com.innowise.academy.user_service.dto.response.UserWithCardsResponseDto;
 import com.innowise.academy.user_service.entity.UserEntity;
+import com.innowise.academy.user_service.exception.UserAccessDeniedException;
 import com.innowise.academy.user_service.exception.UserNotFoundException;
 import com.innowise.academy.user_service.mapper.UserMapper;
 import com.innowise.academy.user_service.repository.UserRepository;
+import com.innowise.academy.user_service.security.SecurityUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -37,6 +39,9 @@ public class UserServiceImplTest {
 
     @Mock
     private UserMapper userMapper;
+
+    @Mock
+    private SecurityUtils securityUtils;
 
     @InjectMocks
     private UserServiceImpl userService;
@@ -106,6 +111,7 @@ public class UserServiceImplTest {
 
         when(userRepository.findById(userId)).thenReturn(Optional.of(userEntity));
         when(userMapper.toDto(userEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         UserResponseDto result = userService.update(userId, requestDto);
 
@@ -120,8 +126,23 @@ public class UserServiceImplTest {
                 "Ivan", "Updated", LocalDate.of(1990, 5, 10), "ivan@example.com");
 
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         assertThrows(UserNotFoundException.class, () -> userService.update(userId, requestDto));
+    }
+
+    @Test
+    void update_shouldThrowUserAccessDeniedException_whenCallerIsNotOwner() {
+        Long userId = 1L;
+        Long callerId = 2L;
+        UserRequestDto requestDto = new UserRequestDto(
+                "Ivan", "Updated", LocalDate.of(1990, 5, 10), "ivan@example.com");
+
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(UserAccessDeniedException.class, () -> userService.update(userId, requestDto));
+        verify(userRepository, never()).findById(any(Long.class));
     }
 
     @Test
@@ -136,6 +157,7 @@ public class UserServiceImplTest {
 
         when(userRepository.findById(userId)).thenReturn(Optional.of(userEntity));
         when(userMapper.toDto(userEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         UserResponseDto result = userService.setActive(userId, false);
 
@@ -147,8 +169,21 @@ public class UserServiceImplTest {
     void setActive_shouldThrowUserNotFoundException_whenUserDoesNotExist() {
         Long userId = 1L;
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         assertThrows(UserNotFoundException.class, () -> userService.setActive(userId, true));
+    }
+
+    @Test
+    void setActive_shouldThrowUserAccessDeniedException_whenCallerIsNotOwner() {
+        Long userId = 1L;
+        Long callerId = 2L;
+
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(UserAccessDeniedException.class, () -> userService.setActive(userId, true));
+        verify(userRepository, never()).findById(any(Long.class));
     }
 
     @Test
@@ -158,6 +193,8 @@ public class UserServiceImplTest {
         userEntity.setId(userId);
 
         when(userRepository.findById(userId)).thenReturn(Optional.of(userEntity));
+        when(securityUtils.isAdmin()).thenReturn(true);
+
         userService.delete(userId);
 
         verify(userRepository).delete(userEntity);
@@ -167,8 +204,21 @@ public class UserServiceImplTest {
     void delete_shouldThrowUserNotFoundException_whenUserDoesNotExist() {
         Long userId = 1L;
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         assertThrows(UserNotFoundException.class, () -> userService.delete(userId));
+        verify(userRepository, never()).delete(any(UserEntity.class));
+    }
+
+    @Test
+    void delete_shouldThrowUserAccessDeniedException_whenCallerIsNotOwner() {
+        Long userId = 1L;
+        Long callerId = 2L;
+
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(UserAccessDeniedException.class, () -> userService.delete(userId));
         verify(userRepository, never()).delete(any(UserEntity.class));
     }
 
@@ -183,6 +233,7 @@ public class UserServiceImplTest {
 
         when(userRepository.findById(userId)).thenReturn(Optional.of(userEntity));
         when(userMapper.toWithCardsDto(userEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         UserWithCardsResponseDto result = userService.findByIdWithCards(userId);
 
@@ -193,7 +244,39 @@ public class UserServiceImplTest {
     void findByIdWithCards_shouldThrowUserNotFoundException_whenUserDoesNotExist() {
         Long userId = 1L;
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         assertThrows(UserNotFoundException.class, () -> userService.findByIdWithCards(userId));
+    }
+
+    @Test
+    void findByIdWithCards_shouldReturnOwnData_whenCallerIsOwner() {
+        Long userId = 1L;
+        UserEntity userEntity = new UserEntity();
+        userEntity.setId(userId);
+
+        UserWithCardsResponseDto expectedResponse = new UserWithCardsResponseDto(
+                userId, "Ivan", "Petrov", LocalDate.of(1990, 5, 10), "ivan@example.com", true, List.of());
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(userEntity));
+        when(userMapper.toWithCardsDto(userEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(userId);
+
+        UserWithCardsResponseDto result = userService.findByIdWithCards(userId);
+
+        assertEquals(expectedResponse, result);
+    }
+
+    @Test
+    void findByIdWithCards_shouldThrowUserAccessDeniedException_whenCallerIsNotOwner() {
+        Long userId = 1L;
+        Long callerId = 2L;
+
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(UserAccessDeniedException.class, () -> userService.findByIdWithCards(userId));
+        verify(userRepository, never()).findById(any(Long.class));
     }
 }
