@@ -17,6 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class UserControllerIntegrationTest extends AbstractIntegrationTest {
 
+    private static final String ADMIN = "ADMIN";
+    private static final String USER = "USER";
+
     @Autowired
     private TestRestTemplate restTemplate;
 
@@ -40,16 +43,43 @@ public class UserControllerIntegrationTest extends AbstractIntegrationTest {
 
         Long createdId = createResponse.getBody().id();
 
-        ResponseEntity<UserWithCardsResponseDto> getResponse = restTemplate.getForEntity(
-                "/api/users/" + createdId, UserWithCardsResponseDto.class);
+        ResponseEntity<UserWithCardsResponseDto> getResponse = restTemplate.exchange(
+                "/api/users/" + createdId,
+                HttpMethod.GET,
+                authEntity(createdId, USER),
+                UserWithCardsResponseDto.class);
 
         assertEquals(HttpStatus.OK, getResponse.getStatusCode());
         assertEquals("Anna", getResponse.getBody().name());
     }
 
     @Test
+    void shouldReturnForbidden_whenUserRequestsAnotherUsersProfile() {
+        UserRequestDto requestDto = new UserRequestDto(
+                "Mark", "Owner", LocalDate.of(1991, 2, 2), "mark@example.com");
+
+        ResponseEntity<UserWithCardsResponseDto> createResponse = restTemplate.postForEntity(
+                "/api/users", requestDto, UserWithCardsResponseDto.class);
+
+        Long createdId = createResponse.getBody().id();
+        Long otherUserId = createdId + 1000;
+
+        ResponseEntity<Object> getResponse = restTemplate.exchange(
+                "/api/users/" + createdId,
+                HttpMethod.GET,
+                authEntity(otherUserId, USER),
+                Object.class);
+
+        assertEquals(HttpStatus.FORBIDDEN, getResponse.getStatusCode());
+    }
+
+    @Test
     void shouldReturnNotFound_whenUserDoesNotExist() {
-        ResponseEntity<Object> response = restTemplate.getForEntity("/api/users/999999", Object.class);
+        ResponseEntity<Object> response = restTemplate.exchange(
+                "/api/users/999999",
+                HttpMethod.GET,
+                authEntity(999999L, ADMIN),
+                Object.class);
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
@@ -64,10 +94,17 @@ public class UserControllerIntegrationTest extends AbstractIntegrationTest {
 
         UserRequestDto updateDto = new UserRequestDto(
                 "Oleg", "Updated", LocalDate.of(1988, 1, 1), "oleg@example.com");
-        restTemplate.put("/api/users/" + createdId, updateDto);
+        restTemplate.exchange(
+                "/api/users/" + createdId,
+                HttpMethod.PUT,
+                authEntity(createdId, USER, updateDto),
+                UserWithCardsResponseDto.class);
 
-        ResponseEntity<UserWithCardsResponseDto> getResponse = restTemplate.getForEntity(
-                "/api/users/" + createdId, UserWithCardsResponseDto.class);
+        ResponseEntity<UserWithCardsResponseDto> getResponse = restTemplate.exchange(
+                "/api/users/" + createdId,
+                HttpMethod.GET,
+                authEntity(createdId, USER),
+                UserWithCardsResponseDto.class);
 
         assertEquals("Updated", getResponse.getBody().surname());
     }
@@ -83,11 +120,14 @@ public class UserControllerIntegrationTest extends AbstractIntegrationTest {
         restTemplate.exchange(
                 "/api/users/" + createdId + "/status?active=false",
                 HttpMethod.PATCH,
-                null,
+                authEntity(createdId, USER),
                 UserWithCardsResponseDto.class);
 
-        ResponseEntity<UserWithCardsResponseDto> getResponse = restTemplate.getForEntity(
-                "/api/users/" + createdId, UserWithCardsResponseDto.class);
+        ResponseEntity<UserWithCardsResponseDto> getResponse = restTemplate.exchange(
+                "/api/users/" + createdId,
+                HttpMethod.GET,
+                authEntity(createdId, USER),
+                UserWithCardsResponseDto.class);
 
         assertEquals(false, getResponse.getBody().active());
     }
@@ -100,9 +140,17 @@ public class UserControllerIntegrationTest extends AbstractIntegrationTest {
                 "/api/users", createDto, UserWithCardsResponseDto.class);
         Long createdId = createResponse.getBody().id();
 
-        restTemplate.delete("/api/users/" + createdId);
+        restTemplate.exchange(
+                "/api/users/" + createdId,
+                HttpMethod.DELETE,
+                authEntity(createdId, USER),
+                Void.class);
 
-        ResponseEntity<Object> getResponse = restTemplate.getForEntity("/api/users/" + createdId, Object.class);
+        ResponseEntity<Object> getResponse = restTemplate.exchange(
+                "/api/users/" + createdId,
+                HttpMethod.GET,
+                authEntity(createdId, ADMIN),
+                Object.class);
 
         assertEquals(HttpStatus.NOT_FOUND, getResponse.getStatusCode());
     }

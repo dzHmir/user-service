@@ -4,15 +4,18 @@ import com.innowise.academy.user_service.dto.request.PaymentCardRequestDto;
 import com.innowise.academy.user_service.dto.response.PaymentCardResponseDto;
 import com.innowise.academy.user_service.entity.PaymentCardEntity;
 import com.innowise.academy.user_service.entity.UserEntity;
+import com.innowise.academy.user_service.exception.CardAccessDeniedException;
 import com.innowise.academy.user_service.exception.MaxActiveCardsExceededException;
 import com.innowise.academy.user_service.exception.PaymentCardNotFoundException;
 import com.innowise.academy.user_service.exception.UserNotFoundException;
 import com.innowise.academy.user_service.mapper.PaymentCardMapper;
 import com.innowise.academy.user_service.repository.PaymentCardRepository;
 import com.innowise.academy.user_service.repository.UserRepository;
+import com.innowise.academy.user_service.security.SecurityUtils;
 import com.innowise.academy.user_service.service.PaymentCardService;
 import com.innowise.academy.user_service.specification.PaymentCardSpecification;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
@@ -31,6 +34,7 @@ public class PaymentCardServiceImpl implements PaymentCardService {
   private final UserRepository userRepository;
   private final PaymentCardMapper paymentCardMapper;
   private final CacheManager cacheManager;
+  private final SecurityUtils securityUtils;
 
   @Value("${app.cards.max-active}")
   private int maxActiveCards;
@@ -74,6 +78,13 @@ public class PaymentCardServiceImpl implements PaymentCardService {
   public PaymentCardResponseDto findById(Long id) {
     PaymentCardEntity paymentCard =
         paymentCardRepository.findById(id).orElseThrow(() -> new PaymentCardNotFoundException(id));
+
+    Long callerId = securityUtils.getCurrentUserId();
+
+    if (!securityUtils.isAdmin() && !paymentCard.getUser().getId().equals(callerId)) {
+      throw new CardAccessDeniedException(callerId, id);
+    }
+
     return paymentCardMapper.toDto(paymentCard);
   }
 
@@ -91,6 +102,12 @@ public class PaymentCardServiceImpl implements PaymentCardService {
   public PaymentCardResponseDto update(Long id, PaymentCardRequestDto dto) {
     PaymentCardEntity card =
         paymentCardRepository.findById(id).orElseThrow(() -> new PaymentCardNotFoundException(id));
+
+    Long callerId = securityUtils.getCurrentUserId();
+    if (!securityUtils.isAdmin() && !card.getUser().getId().equals(callerId)) {
+      throw new CardAccessDeniedException(callerId, id);
+    }
+
     paymentCardMapper.updateEntity(dto, card);
     return paymentCardMapper.toDto(card);
   }
@@ -101,6 +118,11 @@ public class PaymentCardServiceImpl implements PaymentCardService {
   public PaymentCardResponseDto setActive(Long id, boolean active) {
     PaymentCardEntity cardEntity =
         paymentCardRepository.findById(id).orElseThrow(() -> new PaymentCardNotFoundException(id));
+
+    Long callerId = securityUtils.getCurrentUserId();
+    if (!securityUtils.isAdmin() && !cardEntity.getUser().getId().equals(callerId)) {
+      throw new CardAccessDeniedException(callerId, id);
+    }
 
     if (active && !cardEntity.isActive()) {
       long activeCount =
@@ -122,7 +144,13 @@ public class PaymentCardServiceImpl implements PaymentCardService {
     PaymentCardEntity cardEntity =
         paymentCardRepository.findById(id).orElseThrow(() -> new PaymentCardNotFoundException(id));
     Long userId = cardEntity.getUser().getId();
+
+    Long callerId = securityUtils.getCurrentUserId();
+    if (!securityUtils.isAdmin() && !userId.equals(callerId)) {
+      throw new CardAccessDeniedException(callerId, id);
+    }
+
     paymentCardRepository.delete(cardEntity);
-    cacheManager.getCache("users").evict(userId);
+    Objects.requireNonNull(cacheManager.getCache("users")).evict(userId);
   }
 }

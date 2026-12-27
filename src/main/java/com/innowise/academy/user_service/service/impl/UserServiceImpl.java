@@ -4,9 +4,11 @@ import com.innowise.academy.user_service.dto.request.UserRequestDto;
 import com.innowise.academy.user_service.dto.response.UserResponseDto;
 import com.innowise.academy.user_service.dto.response.UserWithCardsResponseDto;
 import com.innowise.academy.user_service.entity.UserEntity;
+import com.innowise.academy.user_service.exception.UserAccessDeniedException;
 import com.innowise.academy.user_service.exception.UserNotFoundException;
 import com.innowise.academy.user_service.mapper.UserMapper;
 import com.innowise.academy.user_service.repository.UserRepository;
+import com.innowise.academy.user_service.security.SecurityUtils;
 import com.innowise.academy.user_service.service.UserService;
 import com.innowise.academy.user_service.specification.UserSpecification;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,7 @@ public class UserServiceImpl implements UserService {
 
   private final UserRepository userRepository;
   private final UserMapper userMapper;
+  private final SecurityUtils securityUtils;
 
   @Override
   @Transactional(readOnly = true)
@@ -53,6 +56,12 @@ public class UserServiceImpl implements UserService {
   @CacheEvict(value = "users", key = "#id")
   @Transactional
   public UserResponseDto update(Long id, UserRequestDto dto) {
+    Long callerId = securityUtils.getCurrentUserId();
+
+    if (!securityUtils.isAdmin() && !id.equals(callerId)) {
+      throw new UserAccessDeniedException(callerId, id);
+    }
+
     UserEntity userEntity =
         userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
     userMapper.updateEntity(dto, userEntity);
@@ -63,6 +72,12 @@ public class UserServiceImpl implements UserService {
   @CacheEvict(value = "users", key = "#id")
   @Transactional
   public UserResponseDto setActive(Long id, boolean active) {
+    Long callerId = securityUtils.getCurrentUserId();
+
+    if (!securityUtils.isAdmin() && !id.equals(callerId)) {
+      throw new UserAccessDeniedException(callerId, id);
+    }
+
     UserEntity userEntity =
         userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
     userEntity.setActive(active);
@@ -73,6 +88,12 @@ public class UserServiceImpl implements UserService {
   @CacheEvict(value = "users", key = "#id")
   @Transactional
   public void delete(Long id) {
+    Long callerId = securityUtils.getCurrentUserId();
+
+    if (!securityUtils.isAdmin() && !id.equals(callerId)) {
+      throw new UserAccessDeniedException(callerId, id);
+    }
+
     UserEntity userEntity =
         userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
     userRepository.delete(userEntity);
@@ -82,6 +103,12 @@ public class UserServiceImpl implements UserService {
   @Cacheable(value = "users", key = "#id")
   @Transactional(readOnly = true)
   public UserWithCardsResponseDto findByIdWithCards(Long id) {
+    Long callerId = securityUtils.getCurrentUserId();
+
+    if (!securityUtils.isAdmin() && !id.equals(callerId)) {
+      throw new UserAccessDeniedException(callerId, id);
+    }
+
     UserEntity userEntity =
         userRepository.findById(id).orElseThrow(() -> new UserNotFoundException(id));
     return userMapper.toWithCardsDto(userEntity);

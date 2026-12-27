@@ -4,12 +4,14 @@ import com.innowise.academy.user_service.dto.request.PaymentCardRequestDto;
 import com.innowise.academy.user_service.dto.response.PaymentCardResponseDto;
 import com.innowise.academy.user_service.entity.PaymentCardEntity;
 import com.innowise.academy.user_service.entity.UserEntity;
+import com.innowise.academy.user_service.exception.CardAccessDeniedException;
 import com.innowise.academy.user_service.exception.MaxActiveCardsExceededException;
 import com.innowise.academy.user_service.exception.PaymentCardNotFoundException;
 import com.innowise.academy.user_service.exception.UserNotFoundException;
 import com.innowise.academy.user_service.mapper.PaymentCardMapper;
 import com.innowise.academy.user_service.repository.PaymentCardRepository;
 import com.innowise.academy.user_service.repository.UserRepository;
+import com.innowise.academy.user_service.security.SecurityUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +57,9 @@ class PaymentCardServiceImplTest {
 
     @Mock
     private Cache cache;
+
+    @Mock
+    private SecurityUtils securityUtils;
 
     @InjectMocks
     private PaymentCardServiceImpl paymentCardService;
@@ -152,6 +157,7 @@ class PaymentCardServiceImplTest {
 
         when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
         when(paymentCardMapper.toDto(cardEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         PaymentCardResponseDto result = paymentCardService.findById(cardId);
 
@@ -164,6 +170,49 @@ class PaymentCardServiceImplTest {
         when(paymentCardRepository.findById(cardId)).thenReturn(Optional.empty());
 
         assertThrows(PaymentCardNotFoundException.class, () -> paymentCardService.findById(cardId));
+    }
+
+    @Test
+    void findById_shouldReturnCard_whenUserOwnsCard() {
+        Long cardId = 1L;
+        Long ownerId = 1L;
+        UserEntity owner = new UserEntity();
+        owner.setId(ownerId);
+
+        PaymentCardEntity cardEntity = new PaymentCardEntity();
+        cardEntity.setId(cardId);
+        cardEntity.setUser(owner);
+
+        PaymentCardResponseDto expectedResponse = new PaymentCardResponseDto(
+                cardId, "4000000000000001", "Ivan Petrov", LocalDate.of(2030, 1, 1), true, ownerId);
+
+        when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
+        when(paymentCardMapper.toDto(cardEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(ownerId);
+
+        PaymentCardResponseDto result = paymentCardService.findById(cardId);
+
+        assertEquals(expectedResponse, result);
+    }
+
+    @Test
+    void findById_shouldThrowCardAccessDeniedException_whenUserDoesNotOwnCard() {
+        Long cardId = 1L;
+        Long ownerId = 1L;
+        Long callerId = 2L;
+        UserEntity owner = new UserEntity();
+        owner.setId(ownerId);
+
+        PaymentCardEntity cardEntity = new PaymentCardEntity();
+        cardEntity.setId(cardId);
+        cardEntity.setUser(owner);
+
+        when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
+        when(securityUtils.isAdmin()).thenReturn(false);
+        when(securityUtils.getCurrentUserId()).thenReturn(callerId);
+
+        assertThrows(CardAccessDeniedException.class, () -> paymentCardService.findById(cardId));
     }
 
     @Test
@@ -198,6 +247,7 @@ class PaymentCardServiceImplTest {
 
         when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
         when(paymentCardMapper.toDto(cardEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         PaymentCardResponseDto result = paymentCardService.update(cardId, requestDto);
 
@@ -229,6 +279,7 @@ class PaymentCardServiceImplTest {
 
         when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
         when(paymentCardMapper.toDto(cardEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         PaymentCardResponseDto result = paymentCardService.setActive(cardId, false);
 
@@ -255,6 +306,7 @@ class PaymentCardServiceImplTest {
         when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
         when(paymentCardRepository.countActiveCardsByUserId(userId)).thenReturn(3L);
         when(paymentCardMapper.toDto(cardEntity)).thenReturn(expectedResponse);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         PaymentCardResponseDto result = paymentCardService.setActive(cardId, true);
 
@@ -276,6 +328,7 @@ class PaymentCardServiceImplTest {
 
         when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
         when(paymentCardRepository.countActiveCardsByUserId(userId)).thenReturn((long) MAX_ACTIVE_CARDS);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         assertThrows(MaxActiveCardsExceededException.class,
                 () -> paymentCardService.setActive(cardId, true));
@@ -304,6 +357,7 @@ class PaymentCardServiceImplTest {
 
         when(paymentCardRepository.findById(cardId)).thenReturn(Optional.of(cardEntity));
         when(cacheManager.getCache("users")).thenReturn(cache);
+        when(securityUtils.isAdmin()).thenReturn(true);
 
         paymentCardService.delete(cardId);
 
